@@ -1,93 +1,109 @@
-# ebb
+<h1 align="center">
+  <img src="packaging/logo.png" width="144" height="144" alt=""><br>
+  ebb
+</h1>
 
-**ebb** is a minimal macOS Menu Bar app written in pure **Rust + AppKit** (no Electron, Tauri, WebView, or Dock icon) that displays **5-hour and 7-day (weekly) quota percentages** for **Claude Code**, **OpenAI Codex**, and **Antigravity CLI (`agy`)**.
+<p align="center">Your AI coding quota, in the macOS Menu Bar.</p>
+
+<p align="center">Version <strong>26.3.1</strong> · <a href="https://github.com/minhntothex/ebb/releases">Releases</a></p>
+
+**ebb** shows the **5-hour and weekly quota** of **Claude Code**, **OpenAI Codex** and **Antigravity CLI (`agy`)**, so you know how much is left without opening any of them. It is a small native app written in Rust and AppKit, with no Electron or WebView and no Dock icon.
 
 ```text
 65/72  43/31  –/94
 ```
 
----
+Each pair is `5h/weekly` for one provider, remaining percent by default. `–` means there is no current data for that window.
 
-## Versioning
+## Features
 
-Current version: **`26.3.1`**
+- **Menu Bar numbers.** One color per provider: Claude (amber), Codex (mint), Agy (sky blue). Show remaining or used percent, both windows or only 5h for notched MacBooks, in the provider order and color theme you pick.
+- **Critical highlight.** A window at or below the critical threshold turns red.
+- **Dropdown.** Aligned rows with reset countdowns and last update time, recalculated when you open the menu.
+- **Notifications.** Warning (20% remaining) and critical (5%) alerts, plus an optional alert when a low window resets.
+- **Instant updates.** ebb watches its cache files and `config.json`, so changes show up without a restart.
+- **No tokens spent.** ebb never sends a model request to read your quota.
+- **Scriptable.** `ebb status` prints quota for tmux, SketchyBar, Raycast, Starship or your own scripts.
 
-`ebb` uses the **`XX.Y(.Z)`** calendar versioning scheme (`Z` is optional):
+## Install
 
-- **`XX`** — last two digits of the current year (e.g. `26` for 2026)
-- **`Y`** — sequential release number within that year, starting at **`0`** (e.g. `26.0`, `26.1`, `26.12`)
-- **`Z`** *(optional)* — hotfix or sub-release of `Y` (e.g. `26.0.2`, `26.1.1`, `26.5.3`)
+Requires **macOS 13 Ventura or later** and at least one of Claude Code, OpenAI Codex or Antigravity CLI, signed in.
 
----
+### Download
 
-## Installation
-
-### Requirements
-- macOS 13 (Ventura) or later
-- **Claude Code**, **OpenAI Codex**, and/or **Antigravity CLI (`agy`)** signed in locally
-- *(Only when building from source)* Rust toolchain (`cargo`, edition 2024)
-
-### Option A: Download prebuilt Universal binary (Apple Silicon & Intel)
-
-1. Download `ebb-26.3.1-macos-universal.dmg` (or `.zip`) from [GitHub Releases](https://github.com/minhntothex/ebb/releases).
+1. Download `ebb-26.3.1-macos-universal.dmg` (or `.zip`) from [GitHub Releases](https://github.com/minhntothex/ebb/releases). It runs on Apple Silicon and Intel.
 2. Drag **`Ebb.app`** into `/Applications`.
-3. Releases are ad-hoc signed. If macOS Gatekeeper blocks the first launch, clear the quarantine attribute once:
+3. Releases are ad-hoc signed. If Gatekeeper blocks the first launch, clear the quarantine attribute once:
 
    ```bash
    xattr -dr com.apple.quarantine /Applications/Ebb.app
    open /Applications/Ebb.app
    ```
 
-*(Each GitHub Release also attaches a ready-to-use `ebb.rb` Homebrew Cask populated with the verified DMG `SHA256`, generated from [`packaging/homebrew/ebb.rb`](packaging/homebrew/ebb.rb).)*
+Each release also attaches an `ebb.rb` Homebrew Cask, generated from [`packaging/homebrew/ebb.rb`](packaging/homebrew/ebb.rb).
 
-### Option B: Build from source
+### Build from source
+
+Needs a Rust toolchain with edition 2024.
 
 ```bash
 git clone https://github.com/minhntothex/ebb.git
 cd ebb
-
-# Build stripped LTO release binary and package dist/Ebb.app
 cargo build --release
 ./scripts/package-app.sh --no-build
-
-# Install into /Applications and launch
 cp -R dist/Ebb.app /Applications/
 open /Applications/Ebb.app
 ```
 
-### Enable Claude Code & Antigravity CLI (`agy`) quota feeds (opt-in)
+## Usage
 
-Both Claude Code and Antigravity CLI emit live quota payloads through their `statusLine` command during active sessions. `ebb` never modifies CLI settings silently — configure them via **`Settings → Integrations`** in the Menu Bar (with a confirmation preview dialog) or via CLI:
+### 1. Connect your providers
+
+| Provider | Where the quota comes from | What you do |
+| --- | --- | --- |
+| Codex | ebb asks `codex app-server` on every refresh | Nothing |
+| Claude Code | The `statusLine` payload of active sessions | Enable the integration |
+| Antigravity CLI | The `statusLine` payload of active sessions | Enable the integration, then turn on **Settings → Show Agy** (off by default) |
+
+Enable an integration from **Settings → Integrations**, which previews the change before applying it, or from the terminal:
 
 ```bash
-# Preview changes (dry-run)
+# Preview
 /Applications/Ebb.app/Contents/MacOS/ebb setup-claude-statusline
 /Applications/Ebb.app/Contents/MacOS/ebb setup-agy-statusline
 
-# Apply (creates a timestamped backup and chains any existing statusLine command;
-# standalone Antigravity setup sets `stack_with_default: true` so the built-in status line stays intact)
+# Apply
 /Applications/Ebb.app/Contents/MacOS/ebb setup-claude-statusline --apply
 /Applications/Ebb.app/Contents/MacOS/ebb setup-agy-statusline --apply
 ```
 
-### Scriptable CLI (`ebb status`)
+Applying makes a timestamped backup and keeps your existing status line command running. Claude and Agy numbers only update while their sessions are active.
 
-Query Ebb's normalized cache in `<2 ms` for tmux, SketchyBar, Raycast, Starship, or shell scripts:
+### 2. Use the menu
+
+| To | Choose |
+| --- | --- |
+| Update now | **Refresh Now** |
+| Change how often ebb refreshes | **Settings → Refresh Interval** |
+| Show or hide a provider | **Settings → Show Claude / Show Codex / Show Agy** |
+| Change what the numbers mean or how they look | **Settings → Display**, **Provider Order**, **Color Theme** |
+| Set up alerts | **Settings → Low Quota Alerts** |
+| Start ebb when you log in | **Settings → Launch at Login** |
+| Look for a new version | **Settings → Check for Updates…** |
+
+A hidden provider sends no alerts.
+
+### Command line
 
 ```bash
-# Compact plain text respecting your config order & display mode
-/Applications/Ebb.app/Contents/MacOS/ebb status
-
-# Structured JSON (version 1)
-/Applications/Ebb.app/Contents/MacOS/ebb status --json
-
-# Include a fresh live Codex poll
-/Applications/Ebb.app/Contents/MacOS/ebb status --json --live
+/Applications/Ebb.app/Contents/MacOS/ebb status                # plain text
+/Applications/Ebb.app/Contents/MacOS/ebb status --json         # JSON
+/Applications/Ebb.app/Contents/MacOS/ebb status --json --live  # poll Codex first
 ```
 
-### Configuration (`config.json`) — Hot-Reloaded via `kqueue`
+### Configuration
 
-Stored at `~/Library/Application Support/Ebb/config.json` (accessible via `Settings → Open Config Folder`). External edits apply automatically in `<5 ms` without restarting Ebb:
+Settings live in `~/Library/Application Support/Ebb/config.json` (**Settings → Open Config Folder**). Edits apply without a restart.
 
 ```json
 {
@@ -111,36 +127,4 @@ Stored at `~/Library/Application Support/Ebb/config.json` (accessible via `Setti
   "launch_at_login": false,
   "codex_path": "/optional/path/to/codex"
 }
-```
-
----
-
-## Features
-
-- **Customizable multi-provider Menu Bar:** Displays `Claude` (amber), `Codex` (mint), and `Agy` (sky blue) using system tabular numerals and dynamic Dark/Light Mode colors. Switch between **`Remaining %`** / **`Used %`**, **`5h + Weekly`** / **`5h Only (Compact)`** for notched MacBooks, custom **`Provider Order`**, **`Color Theme`** (`Default`, `High Contrast`, `Monochrome`), or `#RRGGBB` overrides in `config.json`.
-- **Per-window Critical highlight:** When a 5h or weekly window drops to `≤ alert_critical_threshold`, only that number turns accessible red in the Menu Bar — staying visible even under macOS Do Not Disturb.
-- **Aligned native `NSMenu` dropdown with live refresh on open:** `NSMenuDelegate::menuWillOpen:` recalculates `Updated …` and `Reset in` countdowns to the exact current second the instant you click. Provider rows stay vertically aligned (`264pt` reused `NSView`s) with detailed hover tooltips.
-- **Instant Claude, Antigravity & `config.json` watching (`kqueue`):** A single macOS `kqueue` (`EVFILT_VNODE`) fd watches `claude-statusline-cache.json`, `agy-statusline-cache.json`, and `config.json` at `0%` idle CPU, updating local caches in `<5 ms` without spawning `codex app-server`.
-- **Low-quota & reset recovery notifications:** Native `UNUserNotificationCenter` alerts on Warning (`≤ 20%`) and Critical (`≤ 5%`) thresholds plus an optional `Notify on Reset` recovery alert once a previously low window refreshes.
-- **Safe opt-in Integrations & manual update check:** One-click `Settings → Integrations` dialogs preview exact backups & wrapped commands before modifying Claude or Antigravity settings; `Settings → Check for Updates…` runs a CalVer check against GitHub Releases via native `NSAlert` with zero background telemetry.
-- **Zero-token OpenAI Codex polling & honest quota states:** Talks directly to short-lived `codex app-server --stdio` (`account/rateLimits/read`), maps windows strictly by duration (`300m` / `10080m`), displays `–` when a window is missing or past TTL, and never derives quota from token totals or fakes resets to `100`.
-- **Low footprint & Universal packaging:** ~`660 KB` stripped binary, ~`17 MB` idle RSS, `0%` idle CPU; automated Universal (`arm64` + `x86_64`) `.dmg` / `.zip` / `SHA256SUMS.txt` / `ebb.rb` GitHub Releases and native `AppIcon.icns`.
-
----
-
-## Backlog
-
-Planned items deferred beyond `26.3`:
-
-- **BL-005:** Lightweight usage history / trend visualization.
-
----
-
-## Verification
-
-```bash
-cargo test
-dist/Ebb.app/Contents/MacOS/ebb probe
-dist/Ebb.app/Contents/MacOS/ebb status --json
-dist/Ebb.app/Contents/MacOS/ebb --ui-smoke-test
 ```
