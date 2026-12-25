@@ -298,7 +298,7 @@ mod tests {
             parse_stdout(&run(cat, TIMEOUT, &|| false).unwrap())
                 .unwrap()
                 .len(),
-            4
+            2
         );
     }
 

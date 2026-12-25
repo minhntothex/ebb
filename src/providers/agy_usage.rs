@@ -86,9 +86,9 @@ pub(crate) fn checked_reply(stdout: &str) -> crate::error::Result<Option<Vec<Buc
 fn parse_buckets(reply: &Value) -> Option<Vec<Bucket>> {
     let mut result = Vec::new();
     for group in reply["command"]["data"]["groups"].as_array()? {
-        let name = group["name"].as_str()?.trim();
-        if name.is_empty() {
-            return None;
+        let name = group["name"].as_str().unwrap_or_default().trim();
+        if !name.eq_ignore_ascii_case("Gemini Models") {
+            continue;
         }
         for raw in group["buckets"].as_array()? {
             if raw["disabled"] == true {

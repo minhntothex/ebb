@@ -5,7 +5,7 @@
 
 <p align="center">Your AI coding quota, in the macOS Menu Bar.</p>
 
-<p align="center">Version <strong>26.4</strong> · <a href="https://github.com/minhntothex/ebb/releases">Releases</a></p>
+<p align="center">Version <strong>26.4.1</strong> · <a href="https://github.com/minhntothex/ebb/releases">Releases</a></p>
 
 **ebb** shows the **5-hour and weekly quota** of **Claude Code**, **OpenAI Codex** and **Antigravity CLI (`agy`)**, so you know how much is left without opening any of them. It is a small native app written in Rust and AppKit, with no Electron or WebView and no Dock icon.
 
@@ -31,7 +31,7 @@ Requires **macOS 13 Ventura or later** and at least one of Claude Code, OpenAI C
 
 ### Download
 
-1. Download `ebb-26.4-macos-universal.dmg` (or `.zip`) from [GitHub Releases](https://github.com/minhntothex/ebb/releases). It runs on Apple Silicon and Intel.
+1. Download `ebb-26.4.1-macos-universal.dmg` (or `.zip`) from [GitHub Releases](https://github.com/minhntothex/ebb/releases). It runs on Apple Silicon and Intel.
 2. Drag **`Ebb.app`** into `/Applications`.
 3. Releases are ad-hoc signed. If Gatekeeper blocks the first launch, clear the quarantine attribute once:
 
@@ -65,7 +65,7 @@ open /Applications/Ebb.app
 | Claude Code | The `statusLine` payload of active sessions | Enable the integration |
 | Antigravity CLI | `agy usage --output-format json` | Sign in with AGY 1.5.22 or later and turn on **Settings → Show Agy** (off by default) |
 
-When enabled, Agy refreshes at startup, on **Refresh Now** and every 15 minutes while awake. After sleep, ebb checks whether a refresh is due. Each window shows the lowest remaining percentage across enabled model groups. The two values can belong to different groups. Agy can start MCP servers during a check. ebb cleans up the process group when the command finishes.
+When enabled, Agy refreshes at startup, on **Refresh Now** and every 15 minutes while awake. After sleep, ebb checks whether a refresh is due. Both windows and their alerts use only the **Gemini Models** group. Agy can start MCP servers during a check. ebb cleans up the process group when the command finishes.
 
 If a check fails, ebb keeps the previous reading and retries after 30 minutes, then hourly. Polling stops if AGY reports model activity or an authentication error. For authentication errors, sign in again and restart ebb. The `status` command reads the Agy cache locally.
 

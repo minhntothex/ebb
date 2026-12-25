@@ -325,9 +325,7 @@ fn build_provider_tooltip(
     let source_hint = match provider {
         Provider::Claude => "status-line cache (updates during active Claude Code sessions)",
         Provider::Codex => "Codex app-server poll",
-        Provider::Agy if usage => {
-            "agy usage every 15 minutes · lowest remaining per window across model groups"
-        }
+        Provider::Agy if usage => "Gemini Models · agy usage every 15 minutes",
         Provider::Agy => "status-line cache (updates during active Antigravity CLI sessions)",
     };
 

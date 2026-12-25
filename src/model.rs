@@ -495,8 +495,12 @@ pub struct UsageCache {
     pub codex: Option<QuotaSnapshot>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agy: Option<QuotaSnapshot>,
-    /// Separate key so old builds can never read a CLI result as hook data.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// The previous agy_usage key combined model groups and cannot identify Gemini.
+    #[serde(
+        rename = "agy_gemini",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
     pub agy_usage: Option<QuotaSnapshot>,
 }
 

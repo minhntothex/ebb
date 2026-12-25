@@ -24,7 +24,7 @@ fn state(cache: UsageCache, source: AgySource) -> AppState {
 #[test]
 fn legacy_cache_and_newer_hook_never_replace_usage_or_vice_versa() {
     assert_eq!(AppConfig::default().agy_source, AgySource::Usage);
-    let legacy = serde_json::json!({"version":1, "agy":snapshot(100)});
+    let legacy = serde_json::json!({"version":1, "agy":snapshot(100), "agy_usage":snapshot(400)});
     let mut ui = state(serde_json::from_value(legacy).unwrap(), AgySource::Usage);
     assert!(ui.agy.snapshot.is_none());
     let mut poll = Poll::new();
