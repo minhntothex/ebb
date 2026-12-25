@@ -147,6 +147,7 @@ pub struct UiSnapshot {
     pub launch_at_login: bool,
     pub claude_configured: bool,
     pub agy_configured: bool,
+    pub agy_uses_hook: bool,
 }
 
 impl UiSnapshot {
@@ -234,6 +235,7 @@ impl UiSnapshot {
                     snap,
                     config.display_metric,
                     now_secs,
+                    config.agy_source,
                 ),
             });
         }
@@ -277,6 +279,7 @@ impl UiSnapshot {
             launch_at_login: config.launch_at_login,
             claude_configured: false,
             agy_configured: false,
+            agy_uses_hook: config.agy_source == crate::providers::agy_usage::AgySource::Statusline,
         }
     }
 
@@ -314,12 +317,17 @@ fn build_provider_tooltip(
     visible_snapshot: Option<&QuotaSnapshot>,
     metric: DisplayMetric,
     now_secs: u64,
+    agy_source: crate::providers::agy_usage::AgySource,
 ) -> String {
+    let usage = agy_source == crate::providers::agy_usage::AgySource::Usage;
     let provider = state.provider;
     let has_visible_snapshot = visible_snapshot.is_some();
     let source_hint = match provider {
         Provider::Claude => "status-line cache (updates during active Claude Code sessions)",
         Provider::Codex => "Codex app-server poll",
+        Provider::Agy if usage => {
+            "agy usage every 15 minutes · lowest remaining per window across model groups"
+        }
         Provider::Agy => "status-line cache (updates during active Antigravity CLI sessions)",
     };
 
@@ -346,7 +354,7 @@ fn build_provider_tooltip(
         ProviderHealth::Unavailable => {
             if !has_visible_snapshot && provider == Provider::Claude {
                 "Waiting for Claude Code status-line data".to_owned()
-            } else if !has_visible_snapshot && provider == Provider::Agy {
+            } else if !has_visible_snapshot && provider == Provider::Agy && !usage {
                 "Waiting for Antigravity CLI status-line data".to_owned()
             } else if let Some(ref err) = state.last_error {
                 format!("Unavailable ({err})")

@@ -778,6 +778,7 @@ impl DropdownMenu {
 
         self.setup_claude_item
             .setState(control_state(snapshot.claude_configured));
+        self.setup_agy_item.setHidden(!snapshot.agy_uses_hook);
         self.setup_agy_item
             .setState(control_state(snapshot.agy_configured));
 

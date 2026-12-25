@@ -7,9 +7,14 @@ use crate::config::{AppConfig, AppPaths};
 use crate::error::Result;
 use crate::model::{Provider, ProviderState, QuotaSnapshot, UsageCache};
 use crate::providers::agy::AgyAdapter;
+use crate::providers::agy_usage::AgySource;
 use crate::providers::claude::ClaudeAdapter;
 use crate::providers::codex::CodexAdapter;
 use crate::ui::view_model::UiSnapshot;
+pub use agy_poll::UsageResult;
+use agy_poll::{Poll, UsageFetch};
+
+mod agy_poll;
 
 /// Why a refresh cycle was triggered.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -67,9 +72,10 @@ pub struct RefreshOutcome {
     pub completed_at: u64,
 }
 
-/// Events delivered from the single background worker to the UI layer.
+/// Events delivered from background workers to the UI layer.
 #[derive(Debug)]
 pub enum RefreshEvent {
+    AgyUsage(UsageResult),
     Started(RefreshReason),
     Completed(Box<RefreshOutcome>),
 }
@@ -81,6 +87,8 @@ pub struct AppState {
     pub claude: ProviderState,
     pub codex: ProviderState,
     pub agy: ProviderState,
+    agy_source: AgySource,
+    inactive_agy: Option<QuotaSnapshot>,
     pub is_refreshing: bool,
 }
 
@@ -93,6 +101,7 @@ impl AppState {
         agy_statusline_snapshot: Option<QuotaSnapshot>,
         now_secs: u64,
     ) -> Self {
+        let agy_source = config.agy_source;
         let mut claude = ProviderState::new(Provider::Claude);
         let mut codex = ProviderState::new(Provider::Codex);
         let mut agy = ProviderState::new(Provider::Agy);
@@ -103,7 +112,11 @@ impl AppState {
         if let Some(s) = persisted_cache.codex {
             codex.seed_from_cache(s);
         }
-        if let Some(s) = persisted_cache.agy {
+        let (active, inactive_agy) = match agy_source {
+            AgySource::Statusline => (persisted_cache.agy, persisted_cache.agy_usage),
+            AgySource::Usage => (persisted_cache.agy_usage, persisted_cache.agy),
+        };
+        if let Some(s) = active.filter(|s| s.provider == Provider::Agy) {
             agy.seed_from_cache(s);
         }
 
@@ -116,7 +129,9 @@ impl AppState {
                 claude.apply_success(live_claude, now_secs);
             }
         }
-        if let Some(live_agy) = agy_statusline_snapshot {
+        if agy_source == AgySource::Statusline
+            && let Some(live_agy) = agy_statusline_snapshot
+        {
             let is_newer = agy
                 .snapshot
                 .as_ref()
@@ -131,6 +146,8 @@ impl AppState {
             claude,
             codex,
             agy,
+            agy_source,
+            inactive_agy,
             is_refreshing: false,
         }
     }
@@ -157,7 +174,9 @@ impl AppState {
             }
         }
 
-        if let Some(res) = outcome.agy {
+        if self.agy_source == AgySource::Statusline
+            && let Some(res) = outcome.agy
+        {
             merge_passive_outcome(&mut self.agy, res, outcome.completed_at);
         }
 
@@ -168,8 +187,18 @@ impl AppState {
     }
 
     pub fn ui_snapshot(&self, now_secs: u64) -> UiSnapshot {
+        // A hot-reloaded source change takes effect on next launch. Keep the
+        // new setting on disk while describing the active worker accurately.
+        let mut active;
+        let config = if self.config.agy_source == self.agy_source {
+            &self.config
+        } else {
+            active = self.config.clone();
+            active.agy_source = self.agy_source;
+            &active
+        };
         UiSnapshot::build(
-            &self.config,
+            config,
             &self.claude,
             &self.codex,
             &self.agy,
@@ -186,9 +215,10 @@ impl AppState {
         if let Some(ref s) = self.codex.snapshot {
             cache.set_snapshot(s.clone());
         }
-        if let Some(ref s) = self.agy.snapshot {
-            cache.set_snapshot(s.clone());
-        }
+        (cache.agy, cache.agy_usage) = match self.agy_source {
+            AgySource::Statusline => (self.agy.snapshot.clone(), self.inactive_agy.clone()),
+            AgySource::Usage => (self.inactive_agy.clone(), self.agy.snapshot.clone()),
+        };
         cache
     }
 }
@@ -241,6 +271,7 @@ fn merge_passive_outcome(
 }
 
 struct WorkerState {
+    usage: Option<Poll>,
     config: RefreshConfig,
     /// Coalesced pending manual/startup/wake refresh reason (`None` if no immediate refresh queued).
     pending_reason: Option<RefreshReason>,
@@ -253,27 +284,56 @@ struct WorkerState {
     shutdown: bool,
 }
 
-/// Single-thread background refresh coordinator with:
+/// Background refresh coordinator with an independent worker for active AGY:
 /// - periodic scheduling (configurable interval, zero busy-looping via `Condvar::wait_timeout`)
-/// - strict request coalescing (never runs two refreshes concurrently)
+/// - strict request coalescing per worker
 /// - sleep/wake pause & immediate wake refresh
 /// - clean, bounded shutdown
 pub struct RefreshScheduler {
     shared: Arc<(Mutex<WorkerState>, Condvar)>,
     worker: Mutex<Option<JoinHandle<()>>>,
+    usage_worker: Mutex<Option<JoinHandle<()>>>,
 }
 
 impl RefreshScheduler {
-    /// Start the single background worker thread.
+    /// Start background refresh workers.
     /// Does not trigger an immediate refresh until `request_refresh(RefreshReason::Startup)` is called
     /// (or the first periodic interval elapses).
     pub fn start<F, C>(initial_config: RefreshConfig, fetcher: F, on_event: C) -> Self
     where
         F: QuotaFetcher,
-        C: Fn(RefreshEvent) + Send + 'static,
+        C: Fn(RefreshEvent) + Send + Sync + 'static,
+    {
+        Self::start_inner(initial_config, fetcher, on_event, None)
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(crate) fn start_live(
+        initial_config: RefreshConfig,
+        source: AgySource,
+        on_event: impl Fn(RefreshEvent) + Send + Sync + 'static,
+    ) -> Self {
+        Self::start_inner(
+            initial_config,
+            LiveQuotaFetcher,
+            on_event,
+            agy_poll::source_fetcher(source),
+        )
+    }
+
+    fn start_inner<F, C>(
+        initial_config: RefreshConfig,
+        fetcher: F,
+        on_event: C,
+        usage: Option<UsageFetch>,
+    ) -> Self
+    where
+        F: QuotaFetcher,
+        C: Fn(RefreshEvent) + Send + Sync + 'static,
     {
         let shared = Arc::new((
             Mutex::new(WorkerState {
+                usage: usage.as_ref().map(|_| Poll::new()),
                 config: initial_config,
                 pending_reason: None,
                 in_flight: false,
@@ -285,14 +345,24 @@ impl RefreshScheduler {
         ));
 
         let worker_shared = Arc::clone(&shared);
+        let on_event = Arc::new(on_event);
+        let usage_worker = usage.map(|fetch| {
+            let shared = shared.clone();
+            let notify = on_event.clone();
+            thread::Builder::new()
+                .name("ebb-agy-usage".into())
+                .spawn(move || agy_poll::worker(shared, fetch, move |event| notify(event)))
+                .expect("spawn AGY usage worker")
+        });
         let handle = thread::Builder::new()
             .name("ebb-refresh-worker".into())
-            .spawn(move || worker_loop(worker_shared, fetcher, on_event))
+            .spawn(move || worker_loop(worker_shared, fetcher, move |event| on_event(event)))
             .expect("spawn refresh worker thread");
 
         Self {
             shared,
             worker: Mutex::new(Some(handle)),
+            usage_worker: Mutex::new(usage_worker),
         }
     }
 
@@ -305,7 +375,13 @@ impl RefreshScheduler {
         }
         // Coalesce: keep at most one queued follow-up refresh; prioritize Manual/Wake over Periodic.
         state.pending_reason = Some(merge_reason(state.pending_reason, reason));
-        cvar.notify_one();
+        if state.config.show_agy
+            && !state.sleeping
+            && let Some(poll) = &mut state.usage
+        {
+            poll.request(reason);
+        }
+        cvar.notify_all();
     }
 
     /// Update polling interval and provider visibility; immediately wakes worker to apply new schedule.
@@ -313,9 +389,17 @@ impl RefreshScheduler {
         let (lock, cvar) = &*self.shared;
         let mut state = lock.lock().unwrap_or_else(|e| e.into_inner());
         if state.config != config {
+            if state.config.show_agy != config.show_agy
+                && let Some(poll) = &mut state.usage
+            {
+                poll.invalidate();
+                if config.show_agy {
+                    poll.request(RefreshReason::Startup);
+                }
+            }
             state.config = config;
             state.config_generation = state.config_generation.wrapping_add(1);
-            cvar.notify_one();
+            cvar.notify_all();
         }
     }
 
@@ -327,10 +411,13 @@ impl RefreshScheduler {
             return;
         }
         state.sleeping = sleeping;
+        if sleeping && let Some(poll) = &mut state.usage {
+            poll.invalidate();
+        }
         if !sleeping && !state.shutdown {
             state.pending_reason = Some(merge_reason(state.pending_reason, RefreshReason::Wake));
         }
-        cvar.notify_one();
+        cvar.notify_all();
     }
 
     /// Stop the background worker thread cleanly.
@@ -339,8 +426,14 @@ impl RefreshScheduler {
             let (lock, cvar) = &*self.shared;
             let mut state = lock.lock().unwrap_or_else(|e| e.into_inner());
             state.shutdown = true;
+            if let Some(poll) = &mut state.usage {
+                poll.invalidate();
+            }
             state.pending_reason = None;
             cvar.notify_all();
+        }
+        if let Some(handle) = self.usage_worker.lock().unwrap().take() {
+            let _ = handle.join();
         }
         if let Some(handle) = self.worker.lock().unwrap_or_else(|e| e.into_inner()).take() {
             let _ = handle.join();
@@ -383,6 +476,7 @@ where
     C: Fn(RefreshEvent) + Send + 'static,
 {
     let (lock, cvar) = &*shared;
+    let passive_agy = lock.lock().unwrap().usage.is_none();
     let mut last_generation = {
         let guard = lock.lock().unwrap_or_else(|e| e.into_inner());
         guard.config_generation
@@ -445,7 +539,7 @@ where
         } else {
             None
         };
-        let agy = if cfg.show_agy {
+        let agy = if cfg.show_agy && passive_agy {
             Some(fetcher.fetch_agy(&cfg))
         } else {
             None

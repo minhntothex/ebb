@@ -67,10 +67,7 @@ pub fn collect_status_report(paths: &AppPaths, live: bool, now_secs: u64) -> Res
         .read_snapshot()
         .ok()
         .flatten();
-    let agy_snapshot = AgyAdapter::new(paths.agy_cache_path.clone())
-        .read_snapshot()
-        .ok()
-        .flatten();
+    let agy_snapshot = AgyAdapter::read_hook_if_active(&paths.agy_cache_path, config.agy_source);
 
     let mut state = AppState::from_persisted(
         config,

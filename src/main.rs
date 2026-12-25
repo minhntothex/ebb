@@ -4,7 +4,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use ebb::APP_VERSION;
 use ebb::config::{AppConfig, AppPaths};
 use ebb::providers::agy::{
-    AGY_STATUSLINE_SUBCOMMAND, AgyAdapter, apply_agy_statusline_install, default_agy_settings_path,
+    AGY_STATUSLINE_SUBCOMMAND, apply_agy_statusline_install, default_agy_settings_path,
     plan_agy_statusline_install, run_agy_statusline_bridge,
 };
 use ebb::providers::claude::{
@@ -241,6 +241,7 @@ fn main() {
                 }
             };
             let cfg = AppConfig::load_or_default(&paths.config_path).unwrap_or_default();
+            let agy_cache = ebb::providers::agy_usage::cached(&paths, cfg.agy_source);
 
             match ClaudeAdapter::new(paths.claude_cache_path).read_snapshot() {
                 Ok(Some(snap)) => println!(
@@ -264,14 +265,14 @@ fn main() {
                 Err(e) => println!("Codex:  error ({e})"),
             }
 
-            match AgyAdapter::new(paths.agy_cache_path).read_snapshot() {
+            match agy_cache {
                 Ok(Some(snap)) => println!(
                     "Agy:    {} (dropdown: {}, fetched_at={})",
                     snap.format_menu_bar(),
                     snap.format_dropdown(),
                     snap.fetched_at
                 ),
-                Ok(None) => println!("Agy:    –/– (no status-line cache yet)"),
+                Ok(None) => println!("Agy:    –/– (no cache yet)"),
                 Err(e) => println!("Agy:    error ({e})"),
             }
         }

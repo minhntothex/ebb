@@ -7,6 +7,9 @@ use crate::model::{Provider, WindowKind};
 /// Typed application errors across config, cache, parsing, and provider adapters.
 #[derive(Debug, Error)]
 pub enum AppError {
+    #[error("AGY reported model activity during a quota check. Polling stopped.")]
+    AgyModelActivity,
+
     #[error("failed to read or write config at {path}: {source}")]
     ConfigIo {
         path: PathBuf,

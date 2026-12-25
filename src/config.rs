@@ -83,6 +83,7 @@ pub struct AppConfig {
     pub show_claude: bool,
     pub show_codex: bool,
     pub show_agy: bool,
+    pub agy_source: crate::providers::agy_usage::AgySource,
     pub launch_at_login: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub codex_path: Option<String>,
@@ -111,6 +112,7 @@ impl Default for AppConfig {
             show_claude: true,
             show_codex: true,
             show_agy: DEFAULT_SHOW_AGY,
+            agy_source: Default::default(),
             launch_at_login: false,
             codex_path: None,
             claude_stale_after_seconds: DEFAULT_CLAUDE_STALE_AFTER_SECS,

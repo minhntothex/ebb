@@ -121,10 +121,10 @@ jobs:
              xattr -dr com.apple.quarantine /Applications/Ebb.app
              open /Applications/Ebb.app
              \`\`\`
-          3. *(Optional)* Enable Claude Code or Antigravity CLI (\`agy\`) status-line integration (backs up and chains any existing config):
+          3. For Antigravity CLI 1.5.22 or later, turn on **Settings → Show Agy**. Ebb checks \`agy usage\` every 15 minutes while awake. Existing hooks keep running. To use the legacy cache, set \`"agy_source": "statusline"\` in config.json and restart Ebb.
+          4. *(Optional)* Enable Claude Code status-line integration (backs up and chains any existing config):
              \`\`\`bash
              /Applications/Ebb.app/Contents/MacOS/ebb setup-claude-statusline --apply
-             /Applications/Ebb.app/Contents/MacOS/ebb setup-agy-statusline --apply
              \`\`\`
 
           A release-ready Homebrew Cask (\`ebb.rb\`) pre-populated with the verified DMG \`SHA256\` is also attached.

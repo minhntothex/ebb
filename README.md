@@ -5,7 +5,7 @@
 
 <p align="center">Your AI coding quota, in the macOS Menu Bar.</p>
 
-<p align="center">Version <strong>26.3.1</strong> · <a href="https://github.com/minhntothex/ebb/releases">Releases</a></p>
+<p align="center">Version <strong>26.4</strong> · <a href="https://github.com/minhntothex/ebb/releases">Releases</a></p>
 
 **ebb** shows the **5-hour and weekly quota** of **Claude Code**, **OpenAI Codex** and **Antigravity CLI (`agy`)**, so you know how much is left without opening any of them. It is a small native app written in Rust and AppKit, with no Electron or WebView and no Dock icon.
 
@@ -21,7 +21,7 @@ Each pair is `5h/weekly` for one provider, remaining percent by default. `–` m
 - **Critical highlight.** A window at or below the critical threshold turns red.
 - **Dropdown.** Aligned rows with reset countdowns and last update time, recalculated when you open the menu.
 - **Notifications.** Warning (20% remaining) and critical (5%) alerts, plus an optional alert when a low window resets.
-- **Instant updates.** ebb watches its cache files and `config.json`, so changes show up without a restart.
+- **Instant updates.** ebb watches its cache files and reloads most settings automatically.
 - **No tokens spent.** ebb never sends a model request to read your quota.
 - **Scriptable.** `ebb status` prints quota for tmux, SketchyBar, Raycast, Starship or your own scripts.
 
@@ -31,7 +31,7 @@ Requires **macOS 13 Ventura or later** and at least one of Claude Code, OpenAI C
 
 ### Download
 
-1. Download `ebb-26.3.1-macos-universal.dmg` (or `.zip`) from [GitHub Releases](https://github.com/minhntothex/ebb/releases). It runs on Apple Silicon and Intel.
+1. Download `ebb-26.4-macos-universal.dmg` (or `.zip`) from [GitHub Releases](https://github.com/minhntothex/ebb/releases). It runs on Apple Silicon and Intel.
 2. Drag **`Ebb.app`** into `/Applications`.
 3. Releases are ad-hoc signed. If Gatekeeper blocks the first launch, clear the quarantine attribute once:
 
@@ -63,7 +63,13 @@ open /Applications/Ebb.app
 | --- | --- | --- |
 | Codex | ebb asks `codex app-server` on every refresh | Nothing |
 | Claude Code | The `statusLine` payload of active sessions | Enable the integration |
-| Antigravity CLI | The `statusLine` payload of active sessions | Enable the integration, then turn on **Settings → Show Agy** (off by default) |
+| Antigravity CLI | `agy usage --output-format json` | Sign in with AGY 1.5.22 or later and turn on **Settings → Show Agy** (off by default) |
+
+When enabled, Agy refreshes at startup, on **Refresh Now** and every 15 minutes while awake. After sleep, ebb checks whether a refresh is due. Each window shows the lowest remaining percentage across enabled model groups. The two values can belong to different groups. Agy can start MCP servers during a check. ebb cleans up the process group when the command finishes.
+
+If a check fails, ebb keeps the previous reading and retries after 30 minutes, then hourly. Polling stops if AGY reports model activity or an authentication error. For authentication errors, sign in again and restart ebb. The `status` command reads the Agy cache locally.
+
+To keep using the legacy Agy hook, set `"agy_source": "statusline"` and restart ebb. The default is `"usage"`. Existing hooks and chained commands continue to run. The two sources have separate cache entries.
 
 Enable an integration from **Settings → Integrations**, which previews the change before applying it, or from the terminal:
 
@@ -77,7 +83,7 @@ Enable an integration from **Settings → Integrations**, which previews the cha
 /Applications/Ebb.app/Contents/MacOS/ebb setup-agy-statusline --apply
 ```
 
-Applying makes a timestamped backup and keeps your existing status line command running. Claude and Agy numbers only update while their sessions are active.
+Applying makes a timestamped backup and keeps your existing status line command running. Status-line sources update during active sessions.
 
 ### 2. Use the menu
 
@@ -103,7 +109,7 @@ A hidden provider sends no alerts.
 
 ### Configuration
 
-Settings live in `~/Library/Application Support/Ebb/config.json` (**Settings → Open Config Folder**). Edits apply without a restart.
+Settings live in `~/Library/Application Support/Ebb/config.json` (**Settings → Open Config Folder**). Restart ebb after changing `agy_source`. Other edits apply automatically.
 
 ```json
 {
@@ -111,6 +117,7 @@ Settings live in `~/Library/Application Support/Ebb/config.json` (**Settings →
   "show_claude": true,
   "show_codex": true,
   "show_agy": false,
+  "agy_source": "usage",
   "show_reset_time": true,
   "display_metric": "remaining",
   "menu_bar_windows": "both",

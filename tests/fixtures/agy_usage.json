@@ -1,0 +1,25 @@
+{
+  "status": "SUCCESS",
+  "command": {
+    "name": "usage",
+    "data": {
+      "groups": [
+        {
+          "name": "Gemini models",
+          "buckets": [
+            {"id": "gemini-weekly", "window": "weekly", "remaining_fraction": 0.73, "reset_time": "2026-12-07T00:00:00Z"},
+            {"id": "gemini-5h", "window": "5h", "remaining_fraction": 0.25, "reset_time": "1970-01-01T00:00:00Z"},
+            {"id": "free", "window": "5h", "remaining_fraction": 1, "disabled": true}
+          ]
+        },
+        {
+          "name": "Third-party models",
+          "buckets": [
+            {"id": "3p-5h", "window": "5h", "remaining_fraction": 0, "reset_time": 0},
+            {"id": "3p-weekly", "window": "weekly", "remaining_fraction": 1, "reset_time": ""}
+          ]
+        }
+      ]
+    }
+  }
+}

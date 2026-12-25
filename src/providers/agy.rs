@@ -350,6 +350,17 @@ pub struct AgyAdapter {
 }
 
 impl AgyAdapter {
+    pub(crate) fn read_hook_if_active(
+        path: &Path,
+        source: super::agy_usage::AgySource,
+    ) -> Option<QuotaSnapshot> {
+        use super::agy_usage::AgySource;
+        match source {
+            AgySource::Statusline => Self::new(path.into()).read_snapshot().ok().flatten(),
+            AgySource::Usage => None,
+        }
+    }
+
     pub fn new(cache_path: PathBuf) -> Self {
         Self { cache_path }
     }

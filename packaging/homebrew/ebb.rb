@@ -1,5 +1,5 @@
 cask "ebb" do
-  version "26.3.1"
+  version "26.4"
   # Replace :no_check with the DMG sha256 from SHA256SUMS.txt (populated automatically in dist/ebb.rb on release).
   sha256 :no_check
 
@@ -16,9 +16,9 @@ cask "ebb" do
     Ebb.app is ad-hoc signed. If macOS Gatekeeper blocks the first launch, run:
       xattr -dr com.apple.quarantine /Applications/Ebb.app
 
-    To enable Claude Code or Antigravity CLI (agy) quota updates (opt-in, preserves existing statusLine):
+    For Antigravity CLI 1.5.22 or later, turn on Settings → Show Agy.
+    To enable Claude Code quota updates while preserving the existing statusLine:
       /Applications/Ebb.app/Contents/MacOS/ebb setup-claude-statusline --apply
-      /Applications/Ebb.app/Contents/MacOS/ebb setup-agy-statusline --apply
   EOS
 
   zap trash: [

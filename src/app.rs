@@ -256,10 +256,7 @@ pub fn run_menu_bar_app() -> Result<()> {
         .read_snapshot()
         .ok()
         .flatten();
-    let agy_snapshot = AgyAdapter::new(paths.agy_cache_path.clone())
-        .read_snapshot()
-        .ok()
-        .flatten();
+    let agy_snapshot = AgyAdapter::read_hook_if_active(&paths.agy_cache_path, config.agy_source);
     let state =
         AppState::from_persisted(config, persisted_cache, claude_snapshot, agy_snapshot, now);
 
@@ -285,12 +282,12 @@ pub fn run_menu_bar_app() -> Result<()> {
     let ui_alive = Arc::new(AtomicBool::new(true));
     let ui_ptr = Arc::new(MainUiPtr(Rc::as_ptr(&ui_cell) as usize));
 
-    // Single background worker thread (Condvar-based, coalesced, zero busy-looping).
+    // Usage polling runs independently from the other providers.
     let event_ptr = Arc::clone(&ui_ptr);
     let event_alive = Arc::clone(&ui_alive);
-    let scheduler = Arc::new(RefreshScheduler::start(
+    let scheduler = Arc::new(RefreshScheduler::start_live(
         refresh_cfg,
-        LiveQuotaFetcher,
+        state.config.agy_source,
         move |event| {
             if !event_alive.load(Ordering::Acquire) {
                 return;
@@ -309,6 +306,18 @@ pub fn run_menu_bar_app() -> Result<()> {
                 let cell = unsafe { &*(target_ptr.0 as *const RefCell<Option<MainThreadUi>>) };
                 if let Some(ui) = cell.borrow_mut().as_mut() {
                     match event {
+                        RefreshEvent::AgyUsage(result) => {
+                            if let Some(snapshot) = ui.state.apply_usage(result) {
+                                ui.persist_cache();
+                                ui.evaluate_and_notify(
+                                    None,
+                                    None,
+                                    Some(&snapshot),
+                                    unix_now_secs(),
+                                );
+                            }
+                            ui.render(mtm);
+                        }
                         RefreshEvent::Started(reason) => {
                             if reason.fetches_codex() {
                                 ui.state.mark_refresh_started();

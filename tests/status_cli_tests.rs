@@ -64,7 +64,7 @@ fn collect_status_report_respects_order_display_modes_and_json_schema() {
             provider: Provider::Agy,
             five_hour: None,
             weekly: Some(QuotaWindow {
-                remaining_percent: 94,
+                remaining_percent: 1,
                 resets_at: Some(now + 200_000),
             }),
             fetched_at: now - 5,
@@ -74,6 +74,15 @@ fn collect_status_report_respects_order_display_modes_and_json_schema() {
     .unwrap();
 
     let mut cache = UsageCache::empty();
+    cache.agy_usage = Some(QuotaSnapshot {
+        provider: Provider::Agy,
+        five_hour: None,
+        weekly: Some(QuotaWindow {
+            remaining_percent: 94,
+            resets_at: Some(now + 200_000),
+        }),
+        fetched_at: now - 10,
+    });
     cache.set_snapshot(QuotaSnapshot {
         provider: Provider::Codex,
         five_hour: Some(QuotaWindow {
@@ -133,6 +142,7 @@ fn cli_ebb_status_plain_and_json_end_to_end() {
         show_claude: true,
         show_codex: false,
         show_agy: true,
+        agy_source: ebb::providers::agy_usage::AgySource::Statusline,
         ..AppConfig::default()
     };
     cfg.save_atomic(&paths.config_path).unwrap();
